@@ -155,7 +155,7 @@ jobs:
           chmod +x $MODIFY_SH
           $MODIFY_SH
           if [ -f package/system/procd/Makefile ] && ! grep -q "AUDIT_ARCH_LOONGARCH64" package/system/procd/Makefile; then
-            sed -i '/define Package\/procd/a TARGET_CFLAGS += -DAUDIT_ARCH_LOONGARCH64=0xC0000102' package/system/procd/Makefile || true
+            sed -i '1i TARGET_CFLAGS += -DAUDIT_ARCH_LOONGARCH64=0xC0000102' package/system/procd/Makefile || true
           fi
 
       - name: Generate .config

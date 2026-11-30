@@ -154,8 +154,20 @@ jobs:
             sed -i '/KERNEL_PATCHVER:=5.15/ s/#//' $MODIFY_SH
           chmod +x $MODIFY_SH
           $MODIFY_SH
-          if [ -f package/system/procd/Makefile ] && ! grep -q "AUDIT_ARCH_LOONGARCH64" package/system/procd/Makefile; then
-            echo 'CMAKE_OPTIONS += -DCMAKE_C_FLAGS="-DAUDIT_ARCH_LOONGARCH64=0xC0000102"' >> package/system/procd/Makefile || true
+          if [ -d package/system/procd ]; then
+            mkdir -p package/system/procd/patches
+            cat << 'EOF' > package/system/procd/patches/999-fix-audit-arch-loongarch64.patch
+--- a/jail/seccomp-oci.c
++++ b/jail/seccomp-oci.c
+@@ -1,3 +1,7 @@
++#ifndef AUDIT_ARCH_LOONGARCH64
++#define AUDIT_ARCH_LOONGARCH64 0xC0000102
++#endif
++
+ #define _GNU_SOURCE
+ #include <sys/types.h>
+ #include <sys/stat.h>
+EOF
           fi
 
       - name: Generate .config

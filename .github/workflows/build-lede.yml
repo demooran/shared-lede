@@ -154,16 +154,25 @@ jobs:
             sed -i '/KERNEL_PATCHVER:=5.15/ s/#//' $MODIFY_SH
           chmod +x $MODIFY_SH
           $MODIFY_SH
+          for kcfg in target/linux/ramips/mt7621/config-5.15 target/linux/ramips/mt7621/config-default; do
+            if [ -f "$kcfg" ]; then
+              if grep -q "CONFIG_PCI_MSI" "$kcfg"; then
+                sed -i 's/.*CONFIG_PCI_MSI.*/CONFIG_PCI_MSI=y/' "$kcfg"
+              else
+                echo "CONFIG_PCI_MSI=y" >> "$kcfg"
+              fi
+            fi
+          done
 
       - name: Generate .config
         env:
           DOT_CONFIG: ${{ steps.prepare-deployment.outputs.dot_config }}
         run: |
           mv $DOT_CONFIG .config
-          if grep -q "CONFIG_PCI_MSI" .config; then
-            sed -i 's/.*CONFIG_PCI_MSI.*/CONFIG_PCI_MSI=y/' .config
+          if grep -q "CONFIG_KERNEL_PCI_MSI" .config; then
+            sed -i 's/.*CONFIG_KERNEL_PCI_MSI.*/CONFIG_KERNEL_PCI_MSI=y/' .config
           else
-            echo "CONFIG_PCI_MSI=y" >> .config
+            echo "CONFIG_KERNEL_PCI_MSI=y" >> .config
           fi
           make defconfig
 

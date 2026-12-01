@@ -154,13 +154,6 @@ jobs:
             sed -i '/KERNEL_PATCHVER:=5.15/ s/#//' $MODIFY_SH
           chmod +x $MODIFY_SH
           $MODIFY_SH
-          if [ -f package/system/procd/Makefile ] && ! grep -q "AUDIT_ARCH_LOONGARCH64" package/system/procd/Makefile; then
-            printf '\n%s\n\t%s\n%s\n' \
-              'define Hooks/Prepare/Post' \
-              'sed -i "1i #ifndef AUDIT_ARCH_LOONGARCH64\n#define AUDIT_ARCH_LOONGARCH64 0xC0000102\n#endif" $(PKG_BUILD_DIR)/jail/seccomp-oci.c' \
-              'endef' \
-              >> package/system/procd/Makefile
-          fi
 
       - name: Generate .config
         env:
@@ -175,6 +168,9 @@ jobs:
 
       - name: Compile
         run: |
+          make tools/install -j$(nproc) || make tools/install -j1 V=s
+          make toolchain/install -j$(nproc) || make toolchain/install -j1 V=s
+          find staging_dir/toolchain-*/include/linux -name "audit.h" -exec grep -L "AUDIT_ARCH_LOONGARCH64" {} + | xargs -r sed -i '/#endif/i #ifndef AUDIT_ARCH_LOONGARCH64\n#define AUDIT_ARCH_LOONGARCH64 0xC0000102\n#endif'
           make -j$(nproc) || make -j1 V=s
 
       - name: Pick up files

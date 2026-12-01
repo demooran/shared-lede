@@ -160,6 +160,11 @@ jobs:
           DOT_CONFIG: ${{ steps.prepare-deployment.outputs.dot_config }}
         run: |
           mv $DOT_CONFIG .config
+          if grep -q "CONFIG_PCI_MSI" .config; then
+            sed -i 's/.*CONFIG_PCI_MSI.*/CONFIG_PCI_MSI=y/' .config
+          else
+            echo "CONFIG_PCI_MSI=y" >> .config
+          fi
           make defconfig
 
       - name: Make download

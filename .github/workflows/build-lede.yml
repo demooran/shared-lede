@@ -174,12 +174,7 @@ jobs:
           make package/kernel/mt76/prepare -j$(nproc) || make package/kernel/mt76/prepare -j1 V=s
           for f in build_dir/target-*/linux-*/mt76-*/mt7615/pci.c; do
             if [ -f "$f" ] && ! grep -q "PCI_IRQ_ALL_TYPES" "$f"; then
-              python3 -c '
-p = "'"$f"'"
-s = open(p).read()
-hdr = "#ifndef PCI_IRQ_ALL_TYPES\n#define PCI_IRQ_ALL_TYPES 7\n#endif\n#ifndef CONFIG_PCI_MSI\nstatic inline void pci_free_irq_vectors(struct pci_dev *dev) {}\n#endif\n"
-open(p, "w").write(hdr + s)
-'
+              python3 -c 'import sys; p=sys.argv[1]; s=open(p).read(); h="#ifndef PCI_IRQ_ALL_TYPES\n#define PCI_IRQ_ALL_TYPES 7\n#endif\n#ifndef CONFIG_PCI_MSI\nstatic inline void pci_free_irq_vectors(struct pci_dev *dev) {}\n#endif\n"; open(p,"w").write(h+s)' "$f"
             fi
           done
           make -j$(nproc) || make -j1 V=s

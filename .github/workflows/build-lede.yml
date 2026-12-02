@@ -161,6 +161,9 @@ jobs:
         run: |
           mv $DOT_CONFIG .config
           make defconfig
+          sed -i 's/CONFIG_PACKAGE_kmod-mt7615e=y/# CONFIG_PACKAGE_kmod-mt7615e is not set/' .config
+          sed -i 's/CONFIG_PACKAGE_kmod-mt7615-common=y/# CONFIG_PACKAGE_kmod-mt7615-common is not set/' .config
+          make defconfig
 
       - name: Make download
         run: |
@@ -171,12 +174,6 @@ jobs:
           make tools/install -j$(nproc) || make tools/install -j1 V=s
           make toolchain/install -j$(nproc) || make toolchain/install -j1 V=s
           find staging_dir/toolchain-*/include/linux -name "audit.h" -exec grep -L "AUDIT_ARCH_LOONGARCH64" {} + | xargs -r sed -i '/#endif/i #ifndef AUDIT_ARCH_LOONGARCH64\n#define AUDIT_ARCH_LOONGARCH64 0xC0000102\n#endif'
-          make package/kernel/mt76/prepare -j$(nproc) || make package/kernel/mt76/prepare -j1 V=s
-          for f in build_dir/target-*/linux-*/mt76-*/mt7615/pci.c; do
-            if [ -f "$f" ] && ! grep -q "PCI_IRQ_ALL_TYPES" "$f"; then
-              python3 -c 'import sys; p=sys.argv[1]; s=open(p).read(); h="#ifndef PCI_IRQ_ALL_TYPES\n#define PCI_IRQ_ALL_TYPES 7\n#endif\n#ifndef CONFIG_PCI_MSI\nstatic inline void pci_free_irq_vectors(struct pci_dev *dev) {}\n#endif\n"; open(p,"w").write(h+s)' "$f"
-            fi
-          done
           make -j$(nproc) || make -j1 V=s
 
       - name: Pick up files

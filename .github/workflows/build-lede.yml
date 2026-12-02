@@ -154,26 +154,19 @@ jobs:
             sed -i '/KERNEL_PATCHVER:=5.15/ s/#//' $MODIFY_SH
           chmod +x $MODIFY_SH
           $MODIFY_SH
-          for kcfg in target/linux/ramips/mt7621/config-5.15 target/linux/ramips/mt7621/config-default; do
-            if [ -f "$kcfg" ]; then
-              if grep -q "CONFIG_PCI_MSI" "$kcfg"; then
-                sed -i 's/.*CONFIG_PCI_MSI.*/CONFIG_PCI_MSI=y/' "$kcfg"
-              else
-                echo "CONFIG_PCI_MSI=y" >> "$kcfg"
-              fi
-            fi
-          done
+          if [ -f package/kernel/mt76/Makefile ] && ! grep -q "PCI_IRQ_ALL_TYPES" package/kernel/mt76/Makefile; then
+            printf '\n%s\n\t%s\n%s\n' \
+              'define Hooks/Prepare/Post' \
+              'sed -i "1i #ifndef PCI_IRQ_ALL_TYPES\n#define PCI_IRQ_ALL_TYPES 7\n#endif\n#ifndef CONFIG_PCI_MSI\nstatic inline void pci_free_irq_vectors(struct pci_dev *dev) {}\n#endif" $(PKG_BUILD_DIR)/mt7615/pci.c' \
+              'endef' \
+              >> package/kernel/mt76/Makefile
+          fi
 
       - name: Generate .config
         env:
           DOT_CONFIG: ${{ steps.prepare-deployment.outputs.dot_config }}
         run: |
           mv $DOT_CONFIG .config
-          if grep -q "CONFIG_KERNEL_PCI_MSI" .config; then
-            sed -i 's/.*CONFIG_KERNEL_PCI_MSI.*/CONFIG_KERNEL_PCI_MSI=y/' .config
-          else
-            echo "CONFIG_KERNEL_PCI_MSI=y" >> .config
-          fi
           make defconfig
 
       - name: Make download

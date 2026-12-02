@@ -158,9 +158,19 @@ jobs:
       - name: Generate .config
         env:
           DOT_CONFIG: ${{ steps.prepare-deployment.outputs.dot_config }}
+          MODEL_NAME: ${{ inputs.model }}
         run: |
           mv $DOT_CONFIG .config
           make defconfig
+          if [ "$MODEL_NAME" = "xiaomi-cr6609" ]; then
+            CR_DEV=$(grep -oE 'CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_[^=]*cr6609[^=]*' .config | head -n1 | sed 's/CONFIG_TARGET_DEVICE_ramips_mt7621_//')
+            if [ -n "$CR_DEV" ]; then
+              sed -i '/^CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_/d' .config
+              sed -i '/^CONFIG_TARGET_PROFILE=/d' .config
+              printf '%s\n' "CONFIG_TARGET_PROFILE=\"$CR_DEV\"" "CONFIG_TARGET_DEVICE_ramips_mt7621_${CR_DEV}=y" >> .config
+              make defconfig
+            fi
+          fi
           sed -i 's/CONFIG_PACKAGE_kmod-mt7615e=y/# CONFIG_PACKAGE_kmod-mt7615e is not set/' .config
           sed -i 's/CONFIG_PACKAGE_kmod-mt7615-common=y/# CONFIG_PACKAGE_kmod-mt7615-common is not set/' .config
           make defconfig
@@ -177,10 +187,20 @@ jobs:
           make -j$(nproc) || make -j1 V=s
 
       - name: Pick up files
+        env:
+          MODEL_NAME: ${{ inputs.model }}
         run: |
           mkdir -p _collected_firmware/packages
           rm -rf $(find bin/targets/ -type d -name 'packages')
           cp $(find bin/targets/ -type f) _collected_firmware
+          for img in _collected_firmware/*.bin _collected_firmware/*.img _collected_firmware/*.itb; do
+            [ -f "$img" ] || continue
+            base=$(basename "$img")
+            case "$base" in
+              *"$MODEL_NAME"*|*"cr6609"*) ;;
+              *) mv "$img" "_collected_firmware/${MODEL_NAME}-${base}" ;;
+            esac
+          done
           cp $(find bin/packages/ -type f -name '*.ipk') _collected_firmware/packages
           cd _collected_firmware
           zip -r allfiles.zip *

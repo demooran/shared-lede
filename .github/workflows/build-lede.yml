@@ -148,12 +148,25 @@ jobs:
           CPUO: ${{ inputs.cpu_overclock }}
           K515: ${{ inputs.kernel_5_15 }}
         run: |
-          $CPUO && ! $K515 && \
+          if $CPUO && ! $K515; then
             sed -i '/fix-cpu-clk-add-clkdev/ s/#//' $MODIFY_SH
-          $K515 && \
+          fi
+          if $K515; then
             sed -i '/KERNEL_PATCHVER:=5.15/ s/#//' $MODIFY_SH
+          fi
           chmod +x $MODIFY_SH
           $MODIFY_SH
+          mkdir -p files/etc/uci-defaults
+          printf '%s\n' \
+            '#!/bin/sh' \
+            'uci -q batch << "EOF"' \
+            'set wireless.radio0.txpower="40"' \
+            'set wireless.radio1.txpower="40"' \
+            'commit wireless' \
+            'EOF' \
+            'exit 0' \
+            > files/etc/uci-defaults/99-set-txpower-40
+          chmod +x files/etc/uci-defaults/99-set-txpower-40
 
       - name: Generate .config
         env:
@@ -162,14 +175,14 @@ jobs:
         run: |
           mv $DOT_CONFIG .config
           make defconfig
-          if [ "$MODEL_NAME" = "xiaomi-cr6609" ]; then
-            CR_DEV=$(grep -oE 'CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_[^=]*cr6609[^=]*' .config | head -n1 | sed 's/CONFIG_TARGET_DEVICE_ramips_mt7621_//')
-            if [ -n "$CR_DEV" ]; then
-              sed -i '/^CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_/d' .config
-              sed -i '/^CONFIG_TARGET_PROFILE=/d' .config
-              printf '%s\n' "CONFIG_TARGET_PROFILE=\"$CR_DEV\"" "CONFIG_TARGET_DEVICE_ramips_mt7621_${CR_DEV}=y" >> .config
-              make defconfig
-            fi
+          if [ "$MODEL_NAME" = "xiaomi-cr6609" ] || [ "$MODEL_NAME" = "xiaomi-cr6606" ] || [ "$MODEL_NAME" = "xiaomi-cr6608" ]; then
+            sed -i '/^CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_/d' .config
+            sed -i '/^CONFIG_TARGET_PROFILE=/d' .config
+            printf '%s\n' \
+              'CONFIG_TARGET_PROFILE="DEVICE_xiaomi_mi-router-cr660x"' \
+              'CONFIG_TARGET_DEVICE_ramips_mt7621_DEVICE_xiaomi_mi-router-cr660x=y' \
+              >> .config
+            make defconfig
           fi
           sed -i 's/CONFIG_PACKAGE_kmod-mt7615e=y/# CONFIG_PACKAGE_kmod-mt7615e is not set/' .config
           sed -i 's/CONFIG_PACKAGE_kmod-mt7615-common=y/# CONFIG_PACKAGE_kmod-mt7615-common is not set/' .config
@@ -184,7 +197,13 @@ jobs:
           make tools/install -j$(nproc) || make tools/install -j1 V=s
           make toolchain/install -j$(nproc) || make toolchain/install -j1 V=s
           find staging_dir/toolchain-*/include/linux -name "audit.h" -exec grep -L "AUDIT_ARCH_LOONGARCH64" {} + | xargs -r sed -i '/#endif/i #ifndef AUDIT_ARCH_LOONGARCH64\n#define AUDIT_ARCH_LOONGARCH64 0xC0000102\n#endif'
-          make -j$(nproc) || make -j1 V=s
+          make package/kernel/mt76/prepare -j$(nproc) || make package/kernel/mt76/prepare -j1 V=s
+          for f in build_dir/target-*/linux-*/mt76-*/mt7615/pci.c; do
+            if [ -f "$f" ]; then
+              python3 -c 'import sys; p=sys.argv[1]; s=open(p).read(); target="#include <linux/pci.h>"; ins="#include <linux/pci.h>\n#ifndef PCI_IRQ_ALL_TYPES\n#define PCI_IRQ_ALL_TYPES 7\n#endif\n#ifndef CONFIG_PCI_MSI\nstatic inline void pci_free_irq_vectors(struct pci_dev *dev) {}\n#endif"; s=s.replace(target,ins,1) if target in s and "PCI_IRQ_ALL_TYPES" not in s else s; open(p,"w").write(s)' "$f"
+            fi
+          done
+          make -j$(nproc) KCFLAGS="-Wno-error=implicit-function-declaration" || make -j1 V=s KCFLAGS="-Wno-error=implicit-function-declaration"
 
       - name: Pick up files
         env:
@@ -196,10 +215,8 @@ jobs:
           for img in _collected_firmware/*.bin _collected_firmware/*.img _collected_firmware/*.itb; do
             [ -f "$img" ] || continue
             base=$(basename "$img")
-            case "$base" in
-              *"$MODEL_NAME"*|*"cr6609"*) ;;
-              *) mv "$img" "_collected_firmware/${MODEL_NAME}-${base}" ;;
-            esac
+            clean_base=$(echo "$base" | sed -E 's/^openwrt-ramips-mt7621-(xiaomi_mi-router-cr660x|adslr_g7)-//')
+            mv "$img" "_collected_firmware/${MODEL_NAME}-${clean_base}"
           done
           cp $(find bin/packages/ -type f -name '*.ipk') _collected_firmware/packages
           cd _collected_firmware

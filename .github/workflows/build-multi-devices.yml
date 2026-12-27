@@ -109,14 +109,6 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Copy custom package (vlanwizard)
-        run: |
-          if [ -d "${{ env.EXTRA_STR }}/luci-app-vlanwizard" ]; then
-            cp -r ${{ env.EXTRA_STR }}/luci-app-vlanwizard package/
-          elif [ -d "luci-app-vlanwizard" ]; then
-            cp -r luci-app-vlanwizard package/
-          fi
-
       - name: Modify configuration
         env:
           MODIFY_SH: ${{ steps.prepare-deployment.outputs.modify_sh }}
@@ -129,7 +121,6 @@ jobs:
           DOT_CONFIG: ${{ steps.prepare-deployment.outputs.dot_config }}
         run: |
           mv $DOT_CONFIG .config
-          echo "CONFIG_PACKAGE_luci-app-vlanwizard=y" >> .config
           make defconfig
 
       - name: Make download

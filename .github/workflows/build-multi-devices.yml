@@ -29,7 +29,7 @@ on:
       record:
         description: "input version description"
         required: false
-        default: "details: minimal AP + VLAN + Mesh/WDS build"
+        default: "details: minimal AP + VLAN + Mesh/WDS + ttyd build"
         type: string
       release:
         description: "upload firmware to release"
@@ -121,12 +121,10 @@ jobs:
           DOT_CONFIG: ${{ steps.prepare-deployment.outputs.dot_config }}
         run: |
           mv $DOT_CONFIG .config
-          sed -i '/luci-app-vlanwizard/d; /CONFIG_PACKAGE_luci-theme-argon/d; /CONFIG_PACKAGE_luci-app-argon-config/d; /CONFIG_PACKAGE_luci-app-ttyd/d; /CONFIG_PACKAGE_luci-app-firewall/d; /CONFIG_PACKAGE_luci-app-package-manager/d; /CONFIG_PACKAGE_luci-app-nlbwmon/d; /CONFIG_PACKAGE_luci-app-ddns/d; /CONFIG_LUCI_LANG_zh_Hans/d; /CONFIG_PACKAGE_wpad-basic/d; /CONFIG_PACKAGE_wpad-mini/d; /CONFIG_PACKAGE_uhttpd/d; /CONFIG_PACKAGE_luci-base/d; /CONFIG_PACKAGE_luci-light/d; /CONFIG_PACKAGE_luci-theme-bootstrap/d' .config
+          sed -i '/luci-app-vlanwizard/d; /CONFIG_PACKAGE_luci-theme-argon/d; /CONFIG_PACKAGE_luci-app-argon-config/d; /CONFIG_PACKAGE_luci-app-package-manager/d; /CONFIG_PACKAGE_luci-app-nlbwmon/d; /CONFIG_PACKAGE_luci-app-ddns/d; /CONFIG_LUCI_LANG_zh_Hans/d; /CONFIG_PACKAGE_wpad-basic/d; /CONFIG_PACKAGE_wpad-mini/d; /CONFIG_PACKAGE_uhttpd/d; /CONFIG_PACKAGE_luci-base/d; /CONFIG_PACKAGE_luci-light/d; /CONFIG_PACKAGE_luci-theme-bootstrap/d; /CONFIG_PACKAGE_ttyd/d; /CONFIG_PACKAGE_luci-app-ttyd/d' .config
           cat << 'EOF' >> .config
           # CONFIG_PACKAGE_luci-theme-argon is not set
           # CONFIG_PACKAGE_luci-app-argon-config is not set
-          # CONFIG_PACKAGE_luci-app-ttyd is not set
-          # CONFIG_PACKAGE_luci-app-firewall is not set
           # CONFIG_PACKAGE_luci-app-package-manager is not set
           # CONFIG_PACKAGE_luci-app-nlbwmon is not set
           # CONFIG_PACKAGE_luci-app-ddns is not set
@@ -138,13 +136,15 @@ jobs:
           CONFIG_PACKAGE_luci-base=y
           CONFIG_PACKAGE_luci-light=y
           CONFIG_PACKAGE_luci-theme-bootstrap=y
+          CONFIG_PACKAGE_ttyd=y
+          CONFIG_PACKAGE_luci-app-ttyd=y
           CONFIG_PACKAGE_kmod-8021q=y
           CONFIG_PACKAGE_ip-bridge=y
           CONFIG_PACKAGE_wpad-mesh-mbedtls=y
           EOF
           make defconfig
-          echo "=== Verify LuCI & uhttpd in .config ==="
-          grep -E "CONFIG_PACKAGE_(uhttpd|uhttpd-mod-ubus|luci-base|luci-light|luci-theme-bootstrap|luci-theme-argon|luci-app-ttyd|wpad-mesh-mbedtls|kmod-8021q)=" .config || true
+          echo "=== Verify LuCI, uhttpd & ttyd in .config ==="
+          grep -E "CONFIG_PACKAGE_(uhttpd|uhttpd-mod-ubus|luci-base|luci-light|luci-theme-bootstrap|luci-theme-argon|ttyd|luci-app-ttyd|wpad-mesh-mbedtls|kmod-8021q)=" .config || true
 
       - name: Make download
         run: |

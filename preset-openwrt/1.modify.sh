@@ -8,7 +8,7 @@ sed -i 's/OpenWrt/PROMAX/g; s/ImmortalWrt/PROMAX/g' package/base-files/files/bin
 WIFI_FILE="package/kernel/mac80211/files/lib/wifi/mac80211.sh"
 [ -f "$WIFI_FILE" ] && sed -i 's/disabled=1/disabled=0/g' "$WIFI_FILE"
 
-# 3. إعداد AP + VLAN/Bridge + WDS/Mesh + تعطيل الخدمات
+# 3. إعداد AP + VLAN/Bridge + WDS/Mesh + تعطيل الخدمات + تفعيل ttyd
 mkdir -p package/base-files/files/etc/uci-defaults
 cat << 'EOF' > package/base-files/files/etc/uci-defaults/99-ap-vlan-mesh
 #!/bin/sh
@@ -56,7 +56,13 @@ fi
 uci -q set luci.main.mediaurlbase='/luci-static/bootstrap'
 uci -q set luci.main.lang='en'
 
-# تعطيل الخدمات غير الضرورية (مع إبقاء SSH)
+# تفعيل ttyd إن وجد
+if [ -x /etc/init.d/ttyd ]; then
+    /etc/init.d/ttyd enable 2>/dev/null || true
+    /etc/init.d/ttyd start 2>/dev/null || true
+fi
+
+# تعطيل الخدمات غير الضرورية (مع إبقاء SSH و ttyd)
 for svc in firewall eoip mwan3 odhcpd log dnsmasq; do
     [ -x "/etc/init.d/$svc" ] && "/etc/init.d/$svc" disable 2>/dev/null || true
 done
